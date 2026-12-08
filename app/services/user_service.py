@@ -39,6 +39,8 @@ def save_file(file,allowed_extensions,required=False):
 
     file.save(file_path)
 
+    return unique_filename
+
 
 def register_user(name, email, password, file,about_yourself,video,audio):
     if (
