@@ -18,14 +18,14 @@ from app.exceptions import (
 )
 
 
-def validate_name(name):
+'''def validate_name(name):
     if not name:
         return False
     if not isinstance(name, str):
         return False
 
     return True
-
+'''
 
 def save_file(file, allowed_extensions, required=False):
 
