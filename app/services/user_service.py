@@ -1,6 +1,7 @@
 from flask import current_app
+from sqlalchemy import false
 from werkzeug.utils import secure_filename
-from werkzeug.security import generate_password_hash,check_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy.exc import IntegrityError
 
 import os
@@ -16,61 +17,37 @@ from app.exceptions import (
     InvalidCredentialsException
 )
 
-def save_file(file,allowed_extensions,required=False):
+
+def validate_name(name):
+    if not name:
+        return False
+    if not isinstance(name, str):
+        return False
+
+    return True
+
+
+def save_file(file, allowed_extensions, required=False):
+
     if file is None or not file.filename:
         if required:
-            raise FileDoesNotExistException("Profile picture is required")
+            raise FileDoesNotExistException(
+                "Required file is missing"
+            )
         return None
 
     filename = secure_filename(file.filename)
-    if not  filename or '.' not in filename:
-        raise InvalidRegistrationException("upload correct file format")
 
-
-    extension = filename.rsplit('.', 1)[1].lower()
-
-    if extension not in allowed_extensions:
-        raise InvalidRegistrationException(f"Invalid profile picture format:{allowed_extensions}")
-
-    unique_filename = f"{uuid.uuid4().hex}.{extension}"
-    upload_folder = current_app.config["UPLOAD_FOLDER"]
-    os.makedirs(upload_folder, exist_ok=True)
-    file_path = os.path.join(upload_folder, unique_filename)
-
-    file.save(file_path)
-
-
-def register_user(name, email, password, file,about_yourself,video,audio):
-    if (
-            not isinstance(name, str)
-            or not name.strip()
-            or not isinstance(email, str)
-            or not email.strip()
-            or not isinstance(password, str)
-            or not password.strip()
-    ):
+    if not filename or '.' not in filename:
         raise InvalidRegistrationException(
-            "Name, email and password are required"
-        )
-    if file is None or not file.filename:
-        raise FileDoesNotExistException(
-            "Profile picture is required"
-        )
-
-    filename = secure_filename(file.filename)
-
-    if '.' not in filename:
-        raise InvalidRegistrationException(
-            "Invalid profile picture format"
+            "Upload correct file format"
         )
 
     extension = filename.rsplit('.', 1)[1].lower()
 
-    allowed_extensions = {'png', 'jpg', 'jpeg'}
-
     if extension not in allowed_extensions:
         raise InvalidRegistrationException(
-            "Only png, jpg and jpeg files are allowed"
+            f"Invalid file format. Allowed formats: {allowed_extensions}"
         )
 
     unique_filename = f"{uuid.uuid4().hex}.{extension}"
@@ -86,46 +63,77 @@ def register_user(name, email, password, file,about_yourself,video,audio):
 
     file.save(file_path)
 
+    return unique_filename
 
-    user = User(
-        name=name.strip(),
-        email=email.strip(),
-        password=generate_password_hash(password),
-        profile_pic=unique_filename
-    )
 
-    db.session.add(user)
-
-    try:
-        db.session.commit()
-
-    except IntegrityError as er:
-        db.session.rollback()
-
+def remove_saved_files(upload_folder, filenames):
+    for filename in filenames:
+        file_path = os.path.join(upload_folder, filename)
         if os.path.exists(file_path):
             os.remove(file_path)
 
+
+def register_user(name, email, password, file, about_yourself, video, audio):
+    if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(email, str)
+            or not email.strip()
+            or not isinstance(password, str)
+            or not password.strip()
+    ):
+        raise InvalidRegistrationException(
+            "Name, email and password are required"
+        )
+    upload_folder = current_app.config["UPLOAD_FOLDER"]
+    saved_files = []
+    try:
+        profile_pic = save_file(file, {'png', 'jpg', 'jpeg'}, True)
+        saved_files.append(profile_pic)
+        about_yourself_file = save_file(about_yourself, {'txt'}, True)
+        saved_files.append(about_yourself_file)
+        video_file = save_file(video, {'mp4', 'avi'}, True)
+        saved_files.append(video_file)
+        audio_file = save_file(audio, {'mp3', 'oga'}, True)
+        saved_files.append(audio_file)
+
+        user = User(
+            name=name.strip(),
+            email=email.strip(),
+            password=generate_password_hash(password),
+            profile_pic=profile_pic,
+            about_yourself=about_yourself_file,
+            video=video_file,
+            audio=audio_file
+        )
+
+        db.session.add(user)
+        db.session.commit()
+        return user
+    except IntegrityError as er:
+        db.session.rollback()
+        remove_saved_files(upload_folder, saved_files)
         raise EmailExistsException(
             "Email already registered"
         ) from er
+    except Exception:
+        db.session.rollback()
+        remove_saved_files(upload_folder, saved_files)
+        raise
 
-    return user
-'''
-def login_user(email,password):
-    if(
-            not isinstance(email,str)
+
+'''def login_user(email, password):
+    if (
+            not isinstance(email, str)
             or not email.strip()
-            or not isinstance(password,str)
+            or not isinstance(password, str)
             or not password.strip()
     ):
         raise InvalidCredentialsException("Email and password are required")
 
-    user =User.query.filter_by(email=email.strip).first()
-    password_is_valid = check_password_hash(user.password,password)
-
-    if not password_is_valid:
-
-        raise InvalidCredentialsException("invalid password")
+    user = User.query.filter_by(email=email.strip()).first()
+    if user is None or not check_password_hash(user.password, password):
+        raise InvalidCredentialsException("Invalid email or password")
 
     return user
 '''

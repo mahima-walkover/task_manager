@@ -28,9 +28,9 @@ def register():
 
 
     file = request.files.get('file')
-    about_yourself = request.form.get('about_yourself')
-    video = request.form.get('video')
-    audio = request.form.get('audio')
+    about_yourself = request.files.get('about_yourself')
+    video = request.files.get('video')
+    audio = request.files.get('audio')
 
 
     user = register_user(
