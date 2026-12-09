@@ -68,6 +68,5 @@ def test_register_user_sucess(app,app_context,mocker):
     assert os.path.exists(os.path.join(upload_folder,user.video))
     assert os.path.exists(os.path.join(upload_folder,user.audio))
 
-
     mock_add.assert_called_once_with(user)
     mock_commit.assert_called_once_with()
