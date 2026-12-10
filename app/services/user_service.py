@@ -137,3 +137,76 @@ def register_user(name, email, password, file, about_yourself, video, audio):
 
     return user
 '''
+
+
+def process_image(file, file_path, extension):
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter(
+                "error",
+                Image.DecompressionBombWarning
+            )
+
+            # Open image
+            image = Image.open(file.stream)
+
+            width, height = image.size
+
+            MAX_WIDTH = 5000
+            MAX_HEIGHT = 5000
+            MAX_PIXELS = 20_000_000
+
+            if (
+                width > MAX_WIDTH
+                or height > MAX_HEIGHT
+                or width * height > MAX_PIXELS
+            ):
+                raise InvalidRegistrationException(
+                    "Image dimensions or pixel count exceed the limit"
+                )
+
+            # Verify image
+            image.verify()
+
+            # Reopen image
+            file.stream.seek(0)
+
+            image = Image.open(file.stream)
+
+            # Decode image
+            image.load()
+
+            # Re-encode image
+            if extension in {"jpg", "jpeg"}:
+                image = image.convert("RGB")
+
+                image.save(
+                    file_path,
+                    format="JPEG",
+                    quality=85,
+                    optimize=True
+                )
+
+            else:
+                image = image.convert("RGBA")
+
+                image.save(
+                    file_path,
+                    format="PNG",
+                    optimize=True
+                )
+
+    except InvalidFileException:
+        raise
+
+    except (
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+        OSError
+    ) as er:
+
+        raise InvalidRegistrationException(
+            "Invalid or unsafe image file"
+        ) from er
