@@ -70,3 +70,31 @@ def test_register_user_sucess(app,app_context,mocker):
 
     mock_add.assert_called_once_with(user)
     mock_commit.assert_called_once_with()
+'''
+
+
+def test_register_user_with_empty_name():
+    with pytest.raises(InvalidRegistrationException):
+        register_user(
+            name="",
+            email="mahima@gmail.com",
+            password="123456",
+            file=None,
+            about_yourself=None,
+            video=None,
+            audio=None
+        )
+
+@pytest.mark.parametrize("name,email,password", [
+        ("", "mahima@gmail.com", "123456"),
+        ("Mahima", "", "123456"),
+        ("Mahima", "mahima@gmail.com", ""),
+        ("   ", "mahima@gmail.com", "123456"),
+        (123, "mahima@gmail.com", "123456"),
+    ])
+def test_register_user_with_invalid_input(name,email,password):
+    with pytest.raises(InvalidRegistrationException):
+        register_user(name=name, email=email, password=password ,file=None, about_yourself=None, video=None, audio=None)
+
+
+
